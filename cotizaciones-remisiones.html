@@ -8,6 +8,11 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  <link rel="icon" type="image/x-icon" href="assets/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0D2F3F">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 </head>
 <body>
 <main class="app-shell">
@@ -38,7 +43,7 @@
             <span class="eyebrow">01 · DOCUMENTO</span>
             <h2 id="tituloDocumento">Cotización</h2>
           </div>
-          <span class="status">Prueba · No se guarda</span>
+          <span class="status">PDF y registro se guardan al generar</span>
         </div>
 
         <div class="grid two">
@@ -75,14 +80,13 @@
             <input id="vigencia" type="date">
           </label>
 
-          <label>Folio provisional
+          <label>Folio
             <input id="folio" readonly>
           </label>
         </div>
 
         <label>Subtítulo
-          <input id="subtitulo" maxlength="120"
-            placeholder="Ej. PERSONA FÍSICA CON ACTIVIDAD EMPRESARIAL">
+          <input id="subtitulo" maxlength="120" placeholder="Ej. PERSONA FÍSICA CON ACTIVIDAD EMPRESARIAL">
         </label>
 
         <label>Tratamiento del IVA
@@ -109,33 +113,18 @@
           </div>
         </div>
 
-        <p class="footnote">
-          Los precios de referencia son editables. Ajusta el precio según el cliente
-          antes de generar el documento.
-        </p>
+        <p class="footnote">Los precios de referencia son editables. Ajusta el precio según el cliente antes de generar el documento.</p>
 
         <div class="table-wrap">
           <table>
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Descripción</th>
-                <th>Cantidad</th>
-                <th>Unidad</th>
-                <th>Precio unitario</th>
-                <th>IVA</th>
-                <th>Importe</th>
-                <th></th>
-              </tr>
-            </thead>
+            <thead><tr><th>#</th><th>Descripción</th><th>Cantidad</th><th>Unidad</th><th>Precio unitario</th><th>IVA</th><th>Importe</th><th></th></tr></thead>
             <tbody id="conceptos"></tbody>
           </table>
         </div>
 
         <div class="discount-row">
           <label>Descuento general (%)
-            <input id="descuento" type="number" min="0" max="100"
-              step="0.01" value="0">
+            <input id="descuento" type="number" min="0" max="100" step="0.01" value="0">
           </label>
           <label>Condiciones / exclusiones
             <input id="condiciones" maxlength="300">
@@ -154,40 +143,30 @@
       <section class="panel">
         <details>
           <summary><b>Términos, pago y contacto</b></summary>
-
-          <label>Términos y condiciones
-            <textarea id="terminos" rows="6"></textarea>
-          </label>
-
+          <label>Términos y condiciones<textarea id="terminos" rows="6"></textarea></label>
           <div class="grid two">
-            <label>Beneficiario<input id="cfgBen"></label>
-            <label>Banco<input id="cfgBanco"></label>
-            <label>CLABE<input id="cfgClabe" inputmode="numeric" maxlength="18"></label>
+            <label>Beneficiario<input id="cfgBen" value="Iris A. Martínez Quintero"></label>
+            <label>Banco<input id="cfgBanco" value="Mercado Pago W."></label>
+            <label>CLABE<input id="cfgClabe" inputmode="numeric" maxlength="18" value="7229690100933303783"></label>
             <label>Correo de contacto<input id="cfgCorreo" type="email"></label>
             <label>Teléfono de contacto<input id="cfgTel"></label>
           </div>
-          <p class="footnote">
-            Estos datos se utilizan únicamente mientras esta página está abierta.
-            No se guardan en Supabase ni en el dispositivo.
-          </p>
+          <p class="footnote">Los datos de pago aparecen precargados y siguen siendo editables. Sus cambios aplican a este documento.</p>
         </details>
       </section>
 
-      <div id="resultadoPdf" class="notice" hidden></div>
-
+      <div id="resultadoPdf" class="notice" hidden aria-live="polite"></div>
       <div class="actions">
         <button class="button button-light" id="limpiar" type="button">Limpiar</button>
-        <button class="button button-primary" id="vistaPrevia" type="button">Generar PDF</button>
+        <button class="button button-primary" id="vistaPrevia" type="button">Generar, guardar y descargar PDF</button>
       </div>
-
-      <p class="footnote">
-        Módulo independiente de pruebas. No guarda registros ni sube archivos.
-      </p>
+      <p class="footnote">Al generar, el PDF se almacena en Supabase Storage y sus datos quedan registrados en el historial del módulo.</p>
     </form>
   </section>
 </main>
 
 <script src="js/supabase.js"></script>
-<script src="js/cotizaciones-remisiones.js"></script>
+<script src="js/cotizaciones-app.js"></script>
+<script src="js/pwa-register.js"></script>
 </body>
 </html>

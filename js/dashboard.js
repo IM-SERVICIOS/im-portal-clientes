@@ -1,152 +1,104 @@
 // =====================================================
-// Dashboard - Portal de Clientes IM Servicios Contables
+// Declaraciones - Portal de Clientes IM Servicios Contables
 // =====================================================
-// NOTA DE LA ACTUALIZACIÓN DE DISEÑO:
-// Todo el código original se conserva tal cual (mismas
-// funciones, mismos IDs, mismas consultas a Supabase).
-// Las secciones marcadas con "NUEVO:" son adiciones para
-// soportar el rediseño (avatar, régimen/estado del cliente,
-// total cobrado para administradores, próximo vencimiento,
-// última actualización y el menú móvil). Ninguna línea
-// original fue eliminada.
+// Esta página funciona en dos modos:
+//  - Sin ?cliente_id en la URL (clic en "Declaraciones" del menú):
+//    muestra TODAS las declaraciones de los clientes permitidos,
+//    con KPIs y filtros.
+//  - Con ?cliente_id=X en la URL (clic en "Ver detalle" de un
+//    cliente): muestra el heatmap de cumplimiento de ese cliente.
 // =====================================================
 
+const tituloPaginaEl = document.getElementById('tituloPagina');
+const subtituloPaginaEl = document.getElementById('subtituloPagina');
+const usuarioInfoBoxEl = document.getElementById('usuarioInfoBox');
 const nombreUsuarioEl = document.getElementById('nombreUsuario');
 const rolUsuarioEl = document.getElementById('rolUsuario');
+const volverLinkEl = document.getElementById('volverLink');
+const badgeCumplimientoEl = document.getElementById('badgeCumplimiento');
 const estadoCargaEl = document.getElementById('estadoCarga');
-const clientesGridEl = document.getElementById('clientesGrid');
 
-// Elementos del panel "Resumen de tu operación"
-const kpiClientesActivosEl = document.getElementById('kpiClientesActivos');
-const kpiDeclaracionesEl = document.getElementById('kpiDeclaraciones');
-const kpiHonorariosEl = document.getElementById('kpiHonorarios');
-const kpiPendientesEl = document.getElementById('kpiPendientes');
-const pendienteDeclaracionesEl = document.getElementById('pendienteDeclaraciones');
-const pendienteDocumentosEl = document.getElementById('pendienteDocumentos');
+// Modo general
+const modoGeneralEl = document.getElementById('modoGeneral');
+const kpiTotalDeclaracionesEl = document.getElementById('kpiTotalDeclaraciones');
+const kpiPresentadasEl = document.getElementById('kpiPresentadas');
+const kpiPendientesDeclaracionesEl = document.getElementById('kpiPendientesDeclaraciones');
+const kpiCumplimientoGeneralEl = document.getElementById('kpiCumplimientoGeneral');
+const filtroClienteEl = document.getElementById('filtroCliente');
+const filtroEstatusEl = document.getElementById('filtroEstatus');
+const tablaGeneralBodyEl = document.getElementById('tablaGeneralBody');
 
-// NUEVO: elementos opcionales del rediseño. Se buscan con
-// getElementById y se usan solo si existen en el HTML, así
-// este mismo archivo sigue funcionando con la versión anterior
-// del dashboard sin romper nada.
-const avatarUsuarioEl = document.getElementById('avatarUsuario');
-const kpiTotalCobradoEl = document.getElementById('kpiTotalCobrado');
-const proximoVencimientoEl = document.getElementById('proximoVencimiento');
-const ultimaActualizacionEl = document.getElementById('ultimaActualizacion');
-const dashboardShellEl = document.getElementById('dashboardShell');
-const sidebarOverlayEl = document.getElementById('sidebarOverlay');
-const btnMenuMovilEl = document.getElementById('btnMenuMovil');
+// Modo cliente específico
+const heatmapCardEl = document.getElementById('heatmapCard');
+const heatmapGridEl = document.getElementById('heatmapGrid');
+const tablaCardEl = document.getElementById('tablaCard');
+const tablaDeclaracionesBodyEl = document.getElementById('tablaDeclaracionesBody');
+
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+// La columna "mes" en Supabase guarda el nombre del mes en español
+// (ej. "Abril"), no un número. Estas dos funciones normalizan ese
+// valor para poder ordenar, agrupar y comparar correctamente, sin
+// importar si en algún registro llegara a guardarse como número.
+const NOMBRE_MES_A_NUMERO = {
+  enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6,
+  julio: 7, agosto: 8, septiembre: 9, octubre: 10, noviembre: 11, diciembre: 12
+};
+
+function mesANumero(valor) {
+  if (typeof valor === 'number') return valor;
+  if (typeof valor === 'string') {
+    const limpio = valor.trim();
+    const comoNumero = Number(limpio);
+    if (!Number.isNaN(comoNumero) && limpio !== '') return comoNumero;
+    return NOMBRE_MES_A_NUMERO[limpio.toLowerCase()] || null;
+  }
+  return null;
+}
+
+function nombreMes(valor) {
+  const numero = mesANumero(valor);
+  if (numero && MESES_LARGO[numero - 1]) {
+    const nombre = MESES_LARGO[numero - 1];
+    return nombre.charAt(0).toUpperCase() + nombre.slice(1);
+  }
+  return typeof valor === 'string' && valor.trim() !== '' ? valor : '—';
+}
+
+let declaracionesGenerales = [];
+let clientesMapa = {};
 
 function formatearMoneda(numero) {
   return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(numero || 0);
 }
 
-// Comparación robusta de estatus: ignora mayúsculas/acentos/espacios extra,
-// igual que esAdmin(), para que no se rompa por variaciones de captura.
-function estatusEs(valor, esperado) {
-  return typeof valor === 'string' && valor.trim().toUpperCase() === esperado.toUpperCase();
+// monto_pagado = lo que realmente se determinó/pagó al SAT vía línea de
+// captura (columna real en Supabase, no un cálculo). Cuando es 0,
+// distinguimos si fue "declarada en ceros" o "saldo a favor" mirando el
+// signo de isr/iva, para mantener el color verde en los casos a favor.
+function crearCeldaMonto(d) {
+  const monto = Number(d.monto_pagado) || 0;
+  const hayPagoDirecto = monto > 0;
+  const haySaldoAFavor = (Number(d.isr) || 0) < 0 || (Number(d.iva) || 0) < 0;
+
+  const celda = document.createElement('td');
+  celda.textContent = formatearMoneda(monto);
+
+  let clase = 'en-ceros';
+  if (hayPagoDirecto) clase = 'a-pagar';
+  else if (haySaldoAFavor) clase = 'a-favor';
+
+  celda.classList.add('monto-declaracion', clase);
+  return celda;
 }
 
-// Un rol "es admin" si empieza con "admin", sin distinguir mayúsculas.
-// Esto cubre tanto "admin" como "administración" (o cualquier variante)
-// sin depender de que el texto exacto en la base de datos coincida.
+function esPresentada(estatus) {
+  return typeof estatus === 'string' && estatus.trim().toLowerCase().includes('presentad');
+}
+
 function esAdmin(rol) {
   return typeof rol === 'string' && rol.trim().toLowerCase().startsWith('admin');
-}
-
-// NUEVO: iniciales para el avatar circular, a partir del correo del usuario.
-function generarIniciales(correo) {
-  if (typeof correo !== 'string' || !correo.includes('@')) return '··';
-  const usuario = correo.split('@')[0];
-  const partes = usuario.split(/[.\-_]+/).filter(Boolean);
-  if (partes.length >= 2) {
-    return (partes[0][0] + partes[1][0]).toUpperCase();
-  }
-  return usuario.slice(0, 2).toUpperCase();
-}
-
-// NUEVO: badge de estado del cliente (Activo / Suspendido / etc.) con un
-// color razonable según el texto. Si no hay dato, no se muestra nada.
-function crearBadgeEstado(estatus) {
-  if (!estatus) return null;
-  const texto = String(estatus).trim();
-  const normal = texto.toLowerCase();
-  let clase = 'badge-gris';
-  if (normal.startsWith('activ')) clase = 'badge-verde';
-  else if (normal.startsWith('suspend') || normal.startsWith('moros')) clase = 'badge-rojo';
-  else if (normal.startsWith('pend')) clase = 'badge-ambar';
-
-  const span = document.createElement('span');
-  span.className = `badge ${clase}`;
-  span.textContent = texto;
-  return span;
-}
-
-// NUEVO: calcula el próximo vencimiento general del calendario fiscal del
-// SAT (la mayoría de los regímenes declaran a más tardar el día 17 de cada
-// mes). Es una referencia general -no por cliente-; si en el futuro se
-// agrega una fecha límite real por declaración, se puede sustituir aquí.
-function calcularProximoVencimientoSAT() {
-  const hoy = new Date();
-  const meses = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-  let mes = hoy.getMonth();
-  let anio = hoy.getFullYear();
-  if (hoy.getDate() > 17) {
-    mes += 1;
-    if (mes > 11) { mes = 0; anio += 1; }
-  }
-  return `17 ${meses[mes]}`;
-}
-
-// NUEVO: texto corto de fecha/hora para "Última actualización".
-function formatearFechaHoraCorta(fecha) {
-  return fecha.toLocaleString('es-MX', {
-    day: '2-digit',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function crearTarjetaCliente(cliente) {
-  const card = document.createElement('div');
-  card.className = 'cliente-card';
-
-  // NUEVO: encabezado de la tarjeta (nombre + estado, si existe).
-  const top = document.createElement('div');
-  top.className = 'cliente-card-top';
-
-  const nombre = document.createElement('h3');
-  nombre.textContent = cliente.nombre || 'Sin nombre';
-  top.appendChild(nombre);
-
-  const badgeEstado = crearBadgeEstado(cliente.estatus);
-  if (badgeEstado) top.appendChild(badgeEstado);
-
-  const rfc = document.createElement('p');
-  rfc.className = 'cliente-rfc';
-  rfc.textContent = cliente.rfc ? `RFC: ${cliente.rfc}` : '';
-
-  card.append(top, rfc);
-
-  // NUEVO: régimen fiscal, solo si el dato está disponible.
-  if (cliente.regimen) {
-    const meta = document.createElement('div');
-    meta.className = 'cliente-meta';
-    const badgeRegimen = document.createElement('span');
-    badgeRegimen.className = 'badge badge-azul';
-    badgeRegimen.textContent = cliente.regimen;
-    meta.appendChild(badgeRegimen);
-    card.appendChild(meta);
-  }
-
-  const boton = document.createElement('button');
-  boton.textContent = 'Ver detalle';
-  boton.addEventListener('click', () => {
-    window.location.href = `declaraciones.html?cliente_id=${encodeURIComponent(cliente.id)}`;
-  });
-
-  card.append(boton);
-  return card;
 }
 
 function mostrarError(texto) {
@@ -154,179 +106,124 @@ function mostrarError(texto) {
   estadoCargaEl.classList.add('estado-error');
 }
 
-// Llena el panel "Resumen de tu operación" con datos reales de
-// declaraciones y honorarios, filtrados a los clientes que el
-// usuario puede ver (ya resueltos por cargarDashboard()).
-// NUEVO: recibe también `esAdminUsuario` para calcular el total
-// cobrado, que solo debe verse en el rol de administrador.
-async function cargarResumenOperativo(clientes, esAdminUsuario) {
-  kpiClientesActivosEl.textContent = clientes.length;
+// ---------------------------------------------------------
+// MODO GENERAL
+// ---------------------------------------------------------
 
-  // NUEVO: "Última actualización" no depende de Supabase, se marca
-  // en el momento en que el panel termina de calcularse.
-  if (ultimaActualizacionEl) {
-    ultimaActualizacionEl.textContent = formatearFechaHoraCorta(new Date());
-  }
-  if (proximoVencimientoEl) {
-    proximoVencimientoEl.textContent = calcularProximoVencimientoSAT();
-  }
-
-  if (clientes.length === 0) {
-    kpiDeclaracionesEl.textContent = '0';
-    kpiHonorariosEl.textContent = formatearMoneda(0);
-    kpiPendientesEl.textContent = '0';
-    pendienteDeclaracionesEl.textContent = '0';
-    pendienteDocumentosEl.textContent = '0';
-    if (kpiTotalCobradoEl) kpiTotalCobradoEl.textContent = formatearMoneda(0);
-    return;
-  }
-
-  const idsClientes = clientes.map(c => c.id);
-
-  // Declaraciones de estos clientes
-  const { data: declaraciones, error: errorDeclaraciones } = await supabaseClient
-    .from('declaraciones')
-    .select('id, estatus_sat')
-    .in('cliente_id', idsClientes);
-
-  if (errorDeclaraciones) {
-    console.error('Error cargando declaraciones:', errorDeclaraciones);
-    kpiDeclaracionesEl.textContent = '—';
-    kpiPendientesEl.textContent = '—';
-    pendienteDeclaracionesEl.textContent = '—';
-  } else {
-    const totalDeclaraciones = declaraciones.length;
-    const declaracionesPendientes = declaraciones.filter(d => estatusEs(d.estatus_sat, 'PENDIENTE')).length;
-
-    kpiDeclaracionesEl.textContent = totalDeclaraciones;
-    kpiPendientesEl.textContent = declaracionesPendientes;
-    pendienteDeclaracionesEl.textContent = declaracionesPendientes;
-  }
-
-  // Honorarios de estos clientes
-  const { data: honorarios, error: errorHonorarios } = await supabaseClient
-    .from('honorarios')
-    .select('importe, estatus_pago')
-    .in('cliente_id', idsClientes);
-
-  if (errorHonorarios) {
-    console.error('Error cargando honorarios:', errorHonorarios);
-    kpiHonorariosEl.textContent = '—';
-    if (kpiTotalCobradoEl) kpiTotalCobradoEl.textContent = '—';
-  } else {
-    const porCobrar = honorarios
-      .filter(h => estatusEs(h.estatus_pago, 'FALTA PAGO'))
-      .reduce((suma, h) => suma + Number(h.importe || 0), 0);
-
-    kpiHonorariosEl.textContent = formatearMoneda(porCobrar);
-
-    // NUEVO: total cobrado (solo se calcula/se muestra para admins).
-    // Reutiliza los honorarios ya consultados arriba, sin pedir datos
-    // adicionales a Supabase.
-    if (kpiTotalCobradoEl && esAdminUsuario) {
-      const cobrado = honorarios
-        .filter(h => estatusEs(h.estatus_pago, 'PAGADO'))
-        .reduce((suma, h) => suma + Number(h.importe || 0), 0);
-      kpiTotalCobradoEl.textContent = formatearMoneda(cobrado);
-    }
-  }
-
-  // Documentos de estos clientes
-  // Nota: la tabla "documentos" solo registra archivos ya subidos,
-  // no tiene un estatus de "pendiente por entregar". Por ahora este
-  // número muestra el total de documentos subidos para estos clientes.
-  const { data: documentos, error: errorDocumentos } = await supabaseClient
-    .from('documentos')
-    .select('id')
-    .in('cliente_id', idsClientes);
-
-  if (errorDocumentos) {
-    console.error('Error cargando documentos:', errorDocumentos);
-    pendienteDocumentosEl.textContent = '—';
-  } else {
-    pendienteDocumentosEl.textContent = documentos.length;
-  }
+function poblarFiltroClientes(clientes) {
+  clientes
+    .slice()
+    .sort((a, b) => a.nombre.localeCompare(b.nombre))
+    .forEach(c => {
+      const opcion = document.createElement('option');
+      opcion.value = String(c.id);
+      opcion.textContent = c.nombre;
+      filtroClienteEl.appendChild(opcion);
+    });
 }
 
-async function cargarDashboard() {
-  // 1. Confirmar que hay una sesión activa
-  const { data: sesionData } = await supabaseClient.auth.getSession();
-  const session = sesionData.session;
+function calcularKpisGenerales(declaraciones) {
+  const total = declaraciones.length;
+  const presentadas = declaraciones.filter(d => esPresentada(d.estatus_sat)).length;
+  const pendientes = total - presentadas;
+  const porcentaje = total > 0 ? Math.round((presentadas / total) * 100) : 0;
 
-  if (!session) {
-    window.location.href = 'index.html';
+  kpiTotalDeclaracionesEl.textContent = total;
+  kpiPresentadasEl.textContent = presentadas;
+  kpiPendientesDeclaracionesEl.textContent = pendientes;
+  kpiCumplimientoGeneralEl.textContent = `${porcentaje}%`;
+}
+
+function renderTablaGeneral() {
+  const clienteSeleccionado = filtroClienteEl.value;
+  const estatusSeleccionado = filtroEstatusEl.value;
+
+  let filtradas = declaracionesGenerales;
+
+  if (clienteSeleccionado !== 'todos') {
+    filtradas = filtradas.filter(d => String(d.cliente_id) === clienteSeleccionado);
+  }
+
+  if (estatusSeleccionado === 'presentada') {
+    filtradas = filtradas.filter(d => esPresentada(d.estatus_sat));
+  } else if (estatusSeleccionado === 'pendiente') {
+    filtradas = filtradas.filter(d => !esPresentada(d.estatus_sat));
+  }
+
+  filtradas = [...filtradas].sort((a, b) => {
+    if (a.ejercicio !== b.ejercicio) return b.ejercicio - a.ejercicio;
+    return mesANumero(b.mes) - mesANumero(a.mes);
+  });
+
+  tablaGeneralBodyEl.innerHTML = '';
+
+  if (filtradas.length === 0) {
+    const fila = document.createElement('tr');
+    const celda = document.createElement('td');
+    celda.colSpan = 7;
+    celda.className = 'estado-vacio';
+    celda.textContent = 'No hay declaraciones que coincidan con este filtro.';
+    fila.appendChild(celda);
+    tablaGeneralBodyEl.appendChild(fila);
     return;
   }
 
-  const authUserId = session.user.id;
+  filtradas.forEach(d => {
+    const fila = document.createElement('tr');
 
-  // 2. Buscar el registro en "usuarios" vinculado a este auth_user_id
-  const { data: usuario, error: errorUsuario } = await supabaseClient
-    .from('usuarios')
-    .select('id, email, rol')
-    .eq('auth_user_id', authUserId)
-    .single();
+    const tdCliente = document.createElement('td');
+    tdCliente.textContent = clientesMapa[d.cliente_id] || `Cliente ${d.cliente_id}`;
 
-  if (errorUsuario || !usuario) {
-    mostrarError('No se encontró tu cuenta en el sistema. Contacta al administrador.');
-    return;
-  }
+    const tdPeriodo = document.createElement('td');
+    tdPeriodo.textContent = `${nombreMes(d.mes)} ${d.ejercicio}`;
 
+    const tdTipo = document.createElement('td');
+    tdTipo.textContent = d.tipo_declaracion || '—';
+
+    const tdIsr = document.createElement('td');
+    tdIsr.textContent = formatearMoneda(d.isr);
+
+    const tdIva = document.createElement('td');
+    tdIva.textContent = formatearMoneda(d.iva);
+
+    const tdMonto = crearCeldaMonto(d);
+
+    const tdEstatus = document.createElement('td');
+    const pill = document.createElement('span');
+    pill.className = `estatus-pill ${esPresentada(d.estatus_sat) ? 'verde' : 'gris'}`;
+    pill.textContent = d.estatus_sat || 'Sin estatus';
+    tdEstatus.appendChild(pill);
+
+    fila.append(tdCliente, tdPeriodo, tdTipo, tdIsr, tdIva, tdMonto, tdEstatus);
+    tablaGeneralBodyEl.appendChild(fila);
+  });
+}
+
+async function cargarModoGeneral(usuario) {
+  tituloPaginaEl.textContent = 'Declaraciones';
+  subtituloPaginaEl.textContent = 'Todas las declaraciones de tus clientes';
+  usuarioInfoBoxEl.style.display = 'flex';
   nombreUsuarioEl.textContent = usuario.email;
   rolUsuarioEl.textContent = usuario.rol;
 
-  // NUEVO: iniciales del avatar + clase "es-admin" en el shell para que
-  // el CSS pueda mostrar/ocultar los bloques marcados como .admin-only.
-  if (avatarUsuarioEl) avatarUsuarioEl.textContent = generarIniciales(usuario.email);
-  const usuarioEsAdmin = esAdmin(usuario.rol);
-  if (dashboardShellEl && usuarioEsAdmin) dashboardShellEl.classList.add('es-admin');
-
-  // 3. Obtener los clientes que le corresponden según su rol
   let clientes = [];
 
-  if (usuarioEsAdmin) {
-    // NUEVO: intentamos traer también régimen y estatus para las tarjetas
-    // de cliente. Si esas columnas no existen todavía en la tabla
-    // "clientes", se hace un segundo intento con la consulta original
-    // para no romper la carga del dashboard.
-    let { data, error } = await supabaseClient
+  if (esAdmin(usuario.rol)) {
+    const { data, error } = await supabaseClient
       .from('clientes')
-      .select('id, nombre, rfc, regimen, estatus')
-      .eq('activo', true)
-      .order('nombre');
+      .select('id, nombre')
+      .eq('activo', true);
 
     if (error) {
-      const basica = await supabaseClient
-        .from('clientes')
-        .select('id, nombre, rfc')
-        .eq('activo', true)
-        .order('nombre');
-      data = basica.data;
-      error = basica.error;
-    }
-
-    if (error) {
-      mostrarError('No se pudieron cargar los clientes.');
+      mostrarError('No se pudieron cargar tus clientes.');
       return;
     }
     clientes = data;
   } else {
-    // NUEVO: mismo intento "ampliado con respaldo" para la vista de
-    // clientes asignados, por si en el futuro se agregan las columnas
-    // cliente_rfc / cliente_regimen / cliente_estatus a la vista.
-    let { data, error } = await supabaseClient
+    const { data, error } = await supabaseClient
       .from('vw_usuarios_clientes')
-      .select('cliente_id, cliente_nombre, cliente_rfc, cliente_regimen, cliente_estatus')
+      .select('cliente_id, cliente_nombre')
       .eq('usuario_id', usuario.id);
-
-    if (error) {
-      const basica = await supabaseClient
-        .from('vw_usuarios_clientes')
-        .select('cliente_id, cliente_nombre')
-        .eq('usuario_id', usuario.id);
-      data = basica.data;
-      error = basica.error;
-    }
 
     if (error) {
       mostrarError('No se pudieron cargar tus clientes asignados.');
@@ -334,51 +231,264 @@ async function cargarDashboard() {
     }
     clientes = (data || [])
       .filter(c => c.cliente_id !== null)
-      .map(c => ({
-        id: c.cliente_id,
-        nombre: c.cliente_nombre,
-        rfc: c.cliente_rfc || null,
-        regimen: c.cliente_regimen || null,
-        estatus: c.cliente_estatus || null,
-      }));
+      .map(c => ({ id: c.cliente_id, nombre: c.cliente_nombre }));
   }
 
-  // 4. Mostrar resultado
   estadoCargaEl.style.display = 'none';
-
-  // El resumen operativo se calcula sobre los mismos clientes que
-  // el usuario puede ver, sin importar si es admin o no.
-  cargarResumenOperativo(clientes, usuarioEsAdmin);
+  modoGeneralEl.style.display = 'block';
 
   if (clientes.length === 0) {
-    clientesGridEl.innerHTML = '';
-    const vacio = document.createElement('p');
-    vacio.className = 'estado-vacio';
-    vacio.textContent = 'No tienes clientes asignados todavía.';
-    clientesGridEl.appendChild(vacio);
+    calcularKpisGenerales([]);
+    renderTablaGeneral();
     return;
   }
 
-  clientesGridEl.innerHTML = '';
-  clientes.forEach(c => clientesGridEl.appendChild(crearTarjetaCliente(c)));
+  clientesMapa = {};
+  clientes.forEach(c => { clientesMapa[c.id] = c.nombre; });
+  poblarFiltroClientes(clientes);
+
+  const idsClientes = clientes.map(c => c.id);
+
+  const { data: declaraciones, error: errorDeclaraciones } = await supabaseClient
+    .from('declaraciones')
+    .select('cliente_id, ejercicio, mes, tipo_declaracion, isr, iva, monto_pagado, estatus_sat')
+    .in('cliente_id', idsClientes);
+
+  if (errorDeclaraciones) {
+    mostrarError('No se pudieron cargar las declaraciones.');
+    return;
+  }
+
+  declaracionesGenerales = declaraciones || [];
+  calcularKpisGenerales(declaracionesGenerales);
+  renderTablaGeneral();
 }
+
+// ---------------------------------------------------------
+// MODO CLIENTE ESPECÍFICO
+// ---------------------------------------------------------
+
+function crearCelda(year, mesIndex, entradas) {
+  const celda = document.createElement('div');
+  celda.className = 'heatmap-celda';
+
+  const total = entradas.length;
+  const presentadas = entradas.filter(d => esPresentada(d.estatus_sat)).length;
+
+  let estado = 'gris';
+  if (total > 0 && presentadas === total) {
+    estado = 'verde';
+  } else if (presentadas > 0 && presentadas < total) {
+    estado = 'amarillo';
+  }
+  celda.classList.add(estado);
+
+  const nombreMesActual = MESES_LARGO[mesIndex];
+  celda.title = total === 0
+    ? `${nombreMesActual} ${year}: sin declaración registrada`
+    : `${nombreMesActual} ${year}: ${presentadas}/${total} presentadas`;
+
+  return celda;
+}
+
+function renderHeatmap(declaraciones) {
+  // Agrupar por "ejercicio-mes", usando el número de mes normalizado
+  // (la columna real guarda el nombre, ej. "Abril").
+  const mapa = {};
+  declaraciones.forEach(d => {
+    const numeroMes = mesANumero(d.mes);
+    if (!numeroMes) return;
+    const clave = `${d.ejercicio}-${numeroMes}`;
+    if (!mapa[clave]) mapa[clave] = [];
+    mapa[clave].push(d);
+  });
+
+  const anioActual = new Date().getFullYear();
+  const aniosConDatos = declaraciones.map(d => Number(d.ejercicio)).filter(n => !Number.isNaN(n));
+
+  const anioMin = aniosConDatos.length ? Math.min(...aniosConDatos, anioActual) : anioActual;
+  const anioMax = aniosConDatos.length ? Math.max(...aniosConDatos, anioActual) : anioActual;
+
+  heatmapGridEl.innerHTML = '';
+
+  heatmapGridEl.appendChild(document.createElement('div'));
+  MESES.forEach(mes => {
+    const header = document.createElement('div');
+    header.className = 'heatmap-mes-header';
+    header.textContent = mes;
+    heatmapGridEl.appendChild(header);
+  });
+
+  let totalGlobal = 0;
+  let presentadasGlobal = 0;
+
+  for (let year = anioMin; year <= anioMax; year++) {
+    const labelAnio = document.createElement('div');
+    labelAnio.className = 'heatmap-anio-label';
+    labelAnio.textContent = year;
+    heatmapGridEl.appendChild(labelAnio);
+
+    for (let mes = 1; mes <= 12; mes++) {
+      const entradas = mapa[`${year}-${mes}`] || [];
+      totalGlobal += entradas.length;
+      presentadasGlobal += entradas.filter(d => esPresentada(d.estatus_sat)).length;
+      heatmapGridEl.appendChild(crearCelda(year, mes - 1, entradas));
+    }
+  }
+
+  badgeCumplimientoEl.style.display = 'inline-block';
+  badgeCumplimientoEl.classList.remove('amarillo', 'gris');
+
+  if (totalGlobal === 0) {
+    badgeCumplimientoEl.textContent = 'Sin declaraciones registradas';
+    badgeCumplimientoEl.classList.add('gris');
+  } else {
+    const porcentaje = Math.round((presentadasGlobal / totalGlobal) * 100);
+    badgeCumplimientoEl.textContent = `${porcentaje}% al corriente`;
+    if (porcentaje > 0 && porcentaje < 100) {
+      badgeCumplimientoEl.classList.add('amarillo');
+    } else if (porcentaje === 0) {
+      badgeCumplimientoEl.classList.add('gris');
+    }
+  }
+}
+
+function renderTablaCliente(declaraciones) {
+  tablaDeclaracionesBodyEl.innerHTML = '';
+
+  if (declaraciones.length === 0) {
+    const fila = document.createElement('tr');
+    const celda = document.createElement('td');
+    celda.colSpan = 6;
+    celda.className = 'estado-vacio';
+    celda.textContent = 'No hay declaraciones registradas para este cliente.';
+    fila.appendChild(celda);
+    tablaDeclaracionesBodyEl.appendChild(fila);
+    return;
+  }
+
+  const ordenadas = [...declaraciones].sort((a, b) => {
+    if (a.ejercicio !== b.ejercicio) return b.ejercicio - a.ejercicio;
+    return mesANumero(b.mes) - mesANumero(a.mes);
+  });
+
+  ordenadas.forEach(d => {
+    const fila = document.createElement('tr');
+
+    const tdPeriodo = document.createElement('td');
+    tdPeriodo.textContent = `${nombreMes(d.mes)} ${d.ejercicio}`;
+
+    const tdTipo = document.createElement('td');
+    tdTipo.textContent = d.tipo_declaracion || '—';
+
+    const tdIsr = document.createElement('td');
+    tdIsr.textContent = formatearMoneda(d.isr);
+
+    const tdIva = document.createElement('td');
+    tdIva.textContent = formatearMoneda(d.iva);
+
+    const tdMonto = crearCeldaMonto(d);
+
+    const tdEstatus = document.createElement('td');
+    const pill = document.createElement('span');
+    pill.className = `estatus-pill ${esPresentada(d.estatus_sat) ? 'verde' : 'gris'}`;
+    pill.textContent = d.estatus_sat || 'Sin estatus';
+    tdEstatus.appendChild(pill);
+
+    fila.append(tdPeriodo, tdTipo, tdIsr, tdIva, tdMonto, tdEstatus);
+    tablaDeclaracionesBodyEl.appendChild(fila);
+  });
+}
+
+async function cargarModoCliente(clienteId) {
+  const { data: cliente, error: errorCliente } = await supabaseClient
+    .from('clientes')
+    .select('id, nombre, rfc')
+    .eq('id', clienteId)
+    .single();
+
+  if (errorCliente || !cliente) {
+    mostrarError('No tienes acceso a este cliente o no existe.');
+    return;
+  }
+
+  volverLinkEl.style.display = 'inline-block';
+  usuarioInfoBoxEl.style.display = 'none';
+  tituloPaginaEl.textContent = cliente.nombre;
+  subtituloPaginaEl.textContent = cliente.rfc ? `RFC: ${cliente.rfc}` : '';
+
+  const { data: declaraciones, error: errorDeclaraciones } = await supabaseClient
+    .from('declaraciones')
+    .select('ejercicio, mes, tipo_declaracion, isr, iva, monto_pagado, estatus_sat')
+    .eq('cliente_id', clienteId);
+
+  if (errorDeclaraciones) {
+    mostrarError('No se pudieron cargar las declaraciones de este cliente.');
+    return;
+  }
+
+  estadoCargaEl.style.display = 'none';
+  heatmapCardEl.style.display = 'block';
+  tablaCardEl.style.display = 'block';
+
+  renderHeatmap(declaraciones || []);
+  renderTablaCliente(declaraciones || []);
+}
+
+// ---------------------------------------------------------
+// PUNTO DE ENTRADA
+// ---------------------------------------------------------
+
+async function iniciar() {
+  const { data: sesionData } = await supabaseClient.auth.getSession();
+  if (!sesionData.session) {
+    window.location.href = 'index.html';
+    return;
+  }
+
+  const { data: usuario, error: errorUsuario } = await supabaseClient
+    .from('usuarios')
+    .select('id, email, rol')
+    .eq('auth_user_id', sesionData.session.user.id)
+    .single();
+
+  if (errorUsuario || !usuario) {
+    mostrarError('No se encontró tu cuenta en el sistema. Contacta al administrador.');
+    return;
+  }
+
+  // Marca el shell como admin para que el CSS muestre los ítems .admin-only del menú
+  // (Subir documento, Cotizaciones y remisiones).
+  const shellRol = document.getElementById('dashboardShell');
+  if (shellRol) shellRol.classList.toggle('es-admin', esAdmin(usuario.rol));
+
+  const clienteId = new URLSearchParams(window.location.search).get('cliente_id');
+
+  if (clienteId) {
+    await cargarModoCliente(clienteId);
+  } else {
+    await cargarModoGeneral(usuario);
+  }
+}
+
+filtroClienteEl.addEventListener('change', renderTablaGeneral);
+filtroEstatusEl.addEventListener('change', renderTablaGeneral);
+
+// Menú móvil (hamburguesa): abre y cierra el menú lateral en pantallas pequeñas.
+(function () {
+  const shell = document.getElementById('dashboardShell');
+  const botonMenu = document.getElementById('btnMenuMovil');
+  const fondo = document.getElementById('sidebarOverlay');
+  if (botonMenu && shell) botonMenu.addEventListener('click', () => shell.classList.toggle('menu-abierto'));
+  if (fondo && shell) fondo.addEventListener('click', () => shell.classList.remove('menu-abierto'));
+})();
 
 document.getElementById('btnCerrarSesion').addEventListener('click', async () => {
   await supabaseClient.auth.signOut();
   window.location.href = 'index.html';
 });
 
-// NUEVO: menú lateral en móvil (abre/cierra con el botón hamburguesa
-// y con el overlay oscuro). No afecta el comportamiento en escritorio.
-if (btnMenuMovilEl && dashboardShellEl) {
-  btnMenuMovilEl.addEventListener('click', () => {
-    dashboardShellEl.classList.toggle('menu-abierto');
-  });
-}
-if (sidebarOverlayEl && dashboardShellEl) {
-  sidebarOverlayEl.addEventListener('click', () => {
-    dashboardShellEl.classList.remove('menu-abierto');
-  });
-}
-
-cargarDashboard();
+iniciar().catch((err) => {
+  console.error(err);
+  mostrarError('Ocurrió un error al cargar la información. Revisa la consola para más detalles.');
+});

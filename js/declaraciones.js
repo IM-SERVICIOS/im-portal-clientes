@@ -457,6 +457,11 @@ async function iniciar() {
     return;
   }
 
+  // Marca el shell como admin para que el CSS muestre los ítems .admin-only del menú
+  // (Subir documento, Cotizaciones y remisiones).
+  const shellRol = document.getElementById('dashboardShell');
+  if (shellRol) shellRol.classList.toggle('es-admin', esAdmin(usuario.rol));
+
   const clienteId = new URLSearchParams(window.location.search).get('cliente_id');
 
   if (clienteId) {
@@ -468,6 +473,15 @@ async function iniciar() {
 
 filtroClienteEl.addEventListener('change', renderTablaGeneral);
 filtroEstatusEl.addEventListener('change', renderTablaGeneral);
+
+// Menú móvil (hamburguesa): abre y cierra el menú lateral en pantallas pequeñas.
+(function () {
+  const shell = document.getElementById('dashboardShell');
+  const botonMenu = document.getElementById('btnMenuMovil');
+  const fondo = document.getElementById('sidebarOverlay');
+  if (botonMenu && shell) botonMenu.addEventListener('click', () => shell.classList.toggle('menu-abierto'));
+  if (fondo && shell) fondo.addEventListener('click', () => shell.classList.remove('menu-abierto'));
+})();
 
 document.getElementById('btnCerrarSesion').addEventListener('click', async () => {
   await supabaseClient.auth.signOut();

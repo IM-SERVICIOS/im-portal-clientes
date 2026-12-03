@@ -118,3 +118,61 @@
   }
 }
 
+/* ---------------------------------------------------
+   Celular: cada honorario se muestra como una tarjeta
+   (en vez de una tabla ancha que se sale de la pantalla).
+   --------------------------------------------------- */
+@media (max-width: 720px) {
+  .dashboard-main { min-width: 0; }
+
+  .tabla-card { padding: 4px 16px 8px; overflow: hidden; }
+
+  .tabla-honorarios,
+  .tabla-honorarios tbody { display: block; width: 100%; }
+
+  /* Encabezados ocultos visualmente (siguen disponibles para lectores de pantalla) */
+  .tabla-honorarios thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+
+  .tabla-honorarios tbody tr {
+    display: flex; flex-direction: column; gap: 8px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--ink-100);
+  }
+  .tabla-honorarios tbody tr:last-child { border-bottom: 0; }
+  .tabla-honorarios tbody tr:hover { background: transparent; }
+
+  .tabla-honorarios td {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 16px; padding: 0; border-bottom: 0; text-align: right;
+    font-size: 13.5px; color: var(--ink-900);
+    overflow-wrap: anywhere;
+  }
+  .tabla-honorarios td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--ink-500); text-align: left;
+  }
+
+  /* El concepto va primero y a ancho completo, como título de la tarjeta */
+  .tabla-honorarios td[data-label="Concepto"] {
+    order: -1; display: block; text-align: left;
+    font-size: 14.5px; font-weight: 600; line-height: 1.35;
+  }
+  .tabla-honorarios td[data-label="Concepto"]::before { display: none; }
+
+  .tabla-honorarios td[data-label="Monto"] { font-weight: 700; }
+
+  /* "Tipo" vacío (—) no ocupa espacio en la tarjeta */
+  .tabla-honorarios td.sin-valor { display: none; }
+
+  /* Mensaje de "sin resultados" */
+  .tabla-honorarios td.estado-vacio { display: block; text-align: center; padding: 24px 0; }
+  .tabla-honorarios td.estado-vacio::before { display: none; }
+}
+
+
+

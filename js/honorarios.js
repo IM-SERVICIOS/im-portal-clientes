@@ -152,6 +152,15 @@ function renderTabla() {
     const tdFecha = document.createElement('td');
     tdFecha.textContent = formatearFecha(h.fecha_remision);
 
+    // Etiquetas para la vista de tarjetas en celular (CSS usa data-label).
+    tdCliente.setAttribute('data-label', 'Cliente');
+    tdConcepto.setAttribute('data-label', 'Concepto');
+    tdMonto.setAttribute('data-label', 'Monto');
+    tdTipo.setAttribute('data-label', 'Tipo');
+    tdEstatus.setAttribute('data-label', 'Estatus');
+    tdFecha.setAttribute('data-label', 'Fecha de remisión');
+    if (!h.fuera_presupuesto) tdTipo.classList.add('sin-valor');
+
     fila.append(tdCliente, tdConcepto, tdMonto, tdTipo, tdEstatus, tdFecha);
     tablaBodyEl.appendChild(fila);
   });
@@ -178,6 +187,11 @@ async function cargarHonorarios() {
     mostrarError('No se encontró tu cuenta en el sistema. Contacta al administrador.');
     return;
   }
+
+  // Marca el shell como admin para que el CSS muestre los ítems .admin-only del menú
+  // (Subir documento, Cotizaciones y remisiones).
+  const shellRol = document.getElementById('dashboardShell');
+  if (shellRol) shellRol.classList.toggle('es-admin', esAdmin(usuario.rol));
 
   nombreUsuarioEl.textContent = usuario.email;
   rolUsuarioEl.textContent = usuario.rol;
@@ -249,6 +263,15 @@ async function cargarHonorarios() {
 
 filtroClienteEl.addEventListener('change', renderTabla);
 filtroEstatusEl.addEventListener('change', renderTabla);
+
+// Menú móvil (hamburguesa): abre y cierra el menú lateral en pantallas pequeñas.
+(function () {
+  const shell = document.getElementById('dashboardShell');
+  const botonMenu = document.getElementById('btnMenuMovil');
+  const fondo = document.getElementById('sidebarOverlay');
+  if (botonMenu && shell) botonMenu.addEventListener('click', () => shell.classList.toggle('menu-abierto'));
+  if (fondo && shell) fondo.addEventListener('click', () => shell.classList.remove('menu-abierto'));
+})();
 
 document.getElementById('btnCerrarSesion').addEventListener('click', async () => {
   await supabaseClient.auth.signOut();

@@ -1,0 +1,95 @@
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  margin:0;background:#f3f5f8;color:#1c2635;
+  font-family:Arial,Helvetica,sans-serif
+}
+.app-shell{max-width:1120px;margin:auto;padding:24px 18px 56px}
+.topbar,.section-heading,.actions{
+  display:flex;align-items:center;justify-content:space-between;gap:16px
+}
+.topbar{margin-bottom:24px}
+.eyebrow{font-size:11px;letter-spacing:1.5px;font-weight:700;color:#68758a}
+.topbar h1{font-size:clamp(23px,4vw,32px);margin:7px 0 0;color:#142b4a}
+.panel{
+  background:#fff;border:1px solid #e2e7ee;border-radius:16px;
+  padding:22px;margin:18px 0;box-shadow:0 5px 18px #172b4d0a
+}
+.section-heading{margin-bottom:20px}
+.section-heading h2{font-size:20px;margin:6px 0 0}
+.status{background:#edf2f8;color:#45566e;border-radius:30px;padding:7px 12px;font-size:12px}
+.tabs{display:flex;gap:8px;border-bottom:1px solid #dce3eb}
+.tab{
+  background:transparent;color:#59677a;border:0;
+  border-bottom:3px solid transparent;padding:14px 18px;
+  font-weight:700;cursor:pointer
+}
+.tab.active{color:#17375e;border-color:#17375e}
+.grid{display:grid;gap:15px}
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+label{
+  display:flex;flex-direction:column;gap:7px;font-size:13px;
+  font-weight:700;color:#46546a;margin-bottom:15px
+}
+input,select,textarea{
+  width:100%;border:1px solid #d7dee8;border-radius:9px;
+  padding:11px 12px;font:inherit;font-size:16px;
+  color:#202b3a;background:#fff;min-width:0
+}
+textarea{resize:vertical}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:760px}
+th{text-align:left;font-size:12px;color:#66758a;background:#f5f7fa;padding:12px 9px}
+td{padding:9px;border-bottom:1px solid #e9edf2}
+td input,td select{min-width:70px}
+.description-input{min-width:190px}
+.amount-cell{white-space:nowrap;font-weight:700}
+.remove-row{border:0;background:#fff0f0;color:#a33;border-radius:8px;padding:8px 10px;cursor:pointer}
+.discount-row{display:grid;grid-template-columns:180px 1fr;gap:16px;margin-top:18px}
+.totals{margin:22px 0 0 auto;max-width:360px}
+.totals div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;color:#647187}
+.totals strong{color:#1d2a3b;text-align:right}
+.totals .grand-total{
+  border-top:2px solid #19385f;margin-top:8px;padding-top:15px;
+  font-size:19px;color:#17375e
+}
+.grand-total strong{color:#17375e}
+.button{border:0;border-radius:9px;padding:11px 16px;font-weight:700;cursor:pointer}
+.button:disabled{opacity:.6;cursor:wait}
+.button-primary{background:#17375e;color:white}
+.button-light{background:#e9eef5;color:#273c59}
+.button-outline{background:white;color:#17375e;border:1px solid #bdcadd}
+.actions{justify-content:flex-end;margin-top:20px}
+.notice{padding:16px;border-radius:10px;background:#fff;border:1px solid #e1e7ef}
+.notice-error{background:#fff3f2;color:#8b2822}
+.footnote{font-size:12px;line-height:1.6;color:#778397;margin-top:12px}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap}
+tr.grupo td{background:#eef3fa}
+tr.grupo .desc{font-weight:700}
+.num-cell{font-weight:700;color:#68758a;white-space:nowrap}
+summary{cursor:pointer;margin-bottom:14px}
+#resultadoPdf a{display:inline-block;text-decoration:none}
+@media(max-width:650px){
+  .app-shell{padding:18px 12px 40px}
+  .topbar{align-items:flex-start}
+  .grid.two{grid-template-columns:1fr}
+  .discount-row{grid-template-columns:1fr}
+  .panel{padding:16px}
+  .section-heading{align-items:flex-start;flex-wrap:wrap}
+  .section-heading .button{white-space:nowrap}
+  .actions{flex-direction:column-reverse}
+  .actions .button{width:100%}
+  table{min-width:0}
+  thead{display:none}
+  tr.fila{
+    display:grid;grid-template-columns:1fr 1fr;gap:8px;
+    padding:12px 0;border-bottom:2px solid #dce3eb
+  }
+  tr.fila td{display:block;border:0;padding:0;min-width:0}
+  tr.fila td.c-desc{grid-column:1/3}
+  tr.fila td.c-op{grid-column:1/3;text-align:right}
+  tr.fila td.c-amount{grid-column:1/3}
+  tr.fila .description-input{min-width:0}
+  tr.grupo{display:table-row}
+  tr.grupo td{display:table-cell}
+}

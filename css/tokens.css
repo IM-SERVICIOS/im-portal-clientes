@@ -1,0 +1,200 @@
+/* =====================================================
+   IM Servicios Contables — Design Tokens
+   Paleta azul corporativa (sky / petrol / deep / ink),
+   alineada con el login (index.html) para que todo el
+   portal comparta la misma identidad visual. Los nombres
+   de variable --verde-* se conservan por compatibilidad
+   con el resto del CSS del sistema, pero ahora apuntan a
+   tonos azules. Importado por dashboard.css y
+   documentos.css para mantener consistencia visual.
+   ===================================================== */
+
+:root {
+
+  /* ---- Azul corporativo (antes verde) ----
+     950/900/700/500 coinciden exactamente con --ink/--deep/
+     --petrol del login para máxima coherencia de marca. */
+  --verde-950: #061A24; /* más oscuro que --ink, refuerzos/hover profundos */
+  --verde-900: #0D2F3F; /* = --ink del login */
+  --verde-800: #12415A;
+  --verde-700: #1A4D61; /* = --deep del login */
+  --verde-600: #235B72;
+  --verde-500: #2C6E85; /* = --petrol del login */
+  --verde-400: #4F92AC;
+  --verde-200: #BEE6F4;
+  --verde-100: #DFF3FB;
+  --verde-50:  #F1FAFD;
+
+  /* Alias explícitos por si se prefiere el nombre semántico correcto */
+  --azul-950: var(--verde-950);
+  --azul-900: var(--verde-900);
+  --azul-800: var(--verde-800);
+  --azul-700: var(--verde-700);
+  --azul-600: var(--verde-600);
+  --azul-500: var(--verde-500);
+  --azul-400: var(--verde-400);
+  --azul-200: var(--verde-200);
+  --azul-100: var(--verde-100);
+  --azul-50:  var(--verde-50);
+  --sky:      #5CC8F2; /* acento vivo, igual que el login */
+
+  /* ---- Tinta / neutros (con leve matiz azul) ---- */
+  --ink-900: #12202B;
+  --ink-700: #34434D;
+  --ink-500: #64707A;
+  --ink-400: #8A959D;
+  --ink-300: #B6C0C6;
+  --ink-200: #D8E0E4;
+  --ink-100: #EAEEF0;
+  --paper:   #FFFFFF;
+  --bg:      #F5F7FA;
+
+  /* ---- Estatus ---- */
+  --amber-600: #B5710A;
+  --amber-100: #FCF0DA;
+  --red-600:   #B23A2E;
+  --red-100:   #FAE4E1;
+  --blue-600:  #5B4FC4;
+  --blue-100:  #EAE8FB;
+  --verde-ok-600: var(--verde-600);
+  --verde-ok-100: var(--verde-100);
+
+  /* ---- Tipografía ---- */
+  --font-display: 'Sora', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace;
+
+  /* ---- Sombras ---- */
+  --shadow-xs: 0 1px 2px rgba(13, 47, 63, 0.05);
+  --shadow-sm: 0 1px 3px rgba(13, 47, 63, 0.07), 0 1px 2px rgba(13, 47, 63, 0.04);
+  --shadow-md: 0 6px 16px -4px rgba(13, 47, 63, 0.10), 0 2px 6px -2px rgba(13, 47, 63, 0.06);
+  --shadow-lg: 0 16px 32px -8px rgba(13, 47, 63, 0.16), 0 4px 10px -2px rgba(13, 47, 63, 0.06);
+  --shadow-focus: 0 0 0 3px rgba(44, 110, 133, 0.28);
+
+  /* ---- Radios ---- */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  /* ---- Layout ---- */
+  --sidebar-w: 252px;
+  --header-h: 76px;
+  --content-max: 1280px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  color: var(--ink-900);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  margin: 0;
+  color: var(--ink-900);
+  letter-spacing: -0.01em;
+}
+
+a { color: inherit; text-decoration: none; }
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+img { max-width: 100%; display: block; }
+
+::selection { background: var(--verde-200); color: var(--verde-950); }
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+  border-radius: var(--r-sm);
+}
+
+/* ---- Utilidades compartidas ---- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge-verde   { background: var(--verde-100); color: var(--verde-700); }
+.badge-ambar   { background: var(--amber-100); color: var(--amber-600); }
+.badge-rojo    { background: var(--red-100);   color: var(--red-600); }
+.badge-azul    { background: var(--blue-100);  color: var(--blue-600); }
+.badge-gris    { background: var(--ink-100);   color: var(--ink-500); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  padding: 9px 16px;
+  transition: background .15s ease, border-color .15s ease, transform .12s ease, box-shadow .15s ease;
+}
+.btn:active { transform: translateY(1px); }
+
+.btn-primary {
+  background: var(--verde-700);
+  color: #fff;
+  box-shadow: var(--shadow-xs);
+}
+.btn-primary:hover { background: var(--verde-800); }
+
+.btn-secondary {
+  background: var(--paper);
+  color: var(--ink-700);
+  border-color: var(--ink-200);
+}
+.btn-secondary:hover { border-color: var(--verde-400); color: var(--verde-700); }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-500);
+}
+.btn-ghost:hover { background: var(--ink-100); color: var(--ink-900); }
+
+.btn-sm { padding: 6px 12px; font-size: 12.5px; }
+
+.admin-only { display: none; }
+.es-admin .admin-only { display: revert; }
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0,0,0,0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}

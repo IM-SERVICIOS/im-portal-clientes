@@ -1,56 +1,985 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-
 <title>Portal Clientes | IM Servicios Contables</title>
 
-<link rel="stylesheet" href="css/styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet">
 
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0D2F3F">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IM Clientes">
+
+<link rel="stylesheet" href="css/styles.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
+<style>
+/* ─── TOKENS ───────────────────────────────────────────── */
+:root {
+  --sky:       #5CC8F2;
+  --petrol:    #2C6E85;
+  --deep:      #1A4D61;
+  --ink:       #0D2F3F;
+  --white:     #FFFFFF;
+  --surface:   #F5F7FA;
+  --text-dark: #1C2B36;
+  --text-mid:  #4A6270;
+  --text-light:#7A96A3;
+  --border:    rgba(92,200,242,0.18);
+  --glass-bg:  rgba(255,255,255,0.72);
+  --glass-bg2: rgba(255,255,255,0.12);
+  --shadow-card: 0 24px 64px rgba(28,43,54,0.18), 0 4px 16px rgba(44,110,133,0.10);
+  --shadow-btn:  0 8px 24px rgba(44,110,133,0.38);
+  --radius-card: 22px;
+  --radius-input:14px;
+  --transition: 0.28s cubic-bezier(0.4,0,0.2,1);
+  --font-display: 'Poppins', sans-serif;
+  --font-body:    'Inter', sans-serif;
+}
+
+/* ─── RESET ─────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  position: relative;
+  font-family: var(--font-body);
+  background: var(--ink);
+  min-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+}
+
+/* ─── LAYOUT ─────────────────────────────────────────────── */
+.page-shell {
+  display: flex;
+  width: 100%;
+  min-height: 100dvh;
+}
+
+/* ─── LEFT PANEL ─────────────────────────────────────────── */
+.panel-left {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 60%;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(13,47,63,0.90) 0%, rgba(26,77,97,0.88) 40%, rgba(44,110,133,0.85) 80%, rgba(61,143,168,0.82) 100%);
+}
+
+/* SVG canvas */
+.canvas-wrap {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-scene {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  height: 100%;
+  padding: 56px 52px;
+  gap: 0;
+}
+
+.left-tagline {
+  color: rgba(255,255,255,0.55);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  animation: fadeUp 0.9s 0.4s both;
+}
+
+.left-headline {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 3.2vw, 42px);
+  font-weight: 700;
+  color: var(--white);
+  line-height: 1.18;
+  max-width: 420px;
+  animation: fadeUp 0.9s 0.6s both;
+}
+
+.left-headline em {
+  font-style: normal;
+  color: var(--sky);
+}
+
+/* Eslogan añadido y estilizado */
+.left-eslogan {
+  margin-top: 10px;
+  color: var(--sky);
+  font-size: 15px;
+  font-weight: 500;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  animation: fadeUp 0.9s 0.7s both;
+}
+
+.left-sub {
+  margin-top: 12px;
+  color: rgba(255,255,255,0.52);
+  font-size: 14px;
+  line-height: 1.65;
+  max-width: 340px;
+  animation: fadeUp 0.9s 0.8s both;
+}
+
+.stat-row {
+  display: flex;
+  gap: 32px;
+  margin-top: 40px;
+  animation: fadeUp 0.9s 1s both;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-num {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--sky);
+  line-height: 1;
+}
+
+.stat-label {
+  font-size: 11px;
+  color: rgba(255,255,255,0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Mini chart */
+.chart-card {
+  position: absolute;
+  top: 44px;
+  right: 48px;
+  background: var(--glass-bg2);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 16px;
+  padding: 20px 24px 16px;
+  width: 220px;
+  animation: fadeDown 1s 1.2s both;
+  z-index: 3;
+}
+
+.chart-title {
+  font-size: 11px;
+  color: rgba(255,255,255,0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 14px;
+}
+
+.chart-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  height: 60px;
+}
+
+.bar {
+  flex: 1;
+  border-radius: 4px 4px 0 0;
+  background: linear-gradient(to top, var(--petrol), var(--sky));
+  opacity: 0.7;
+  animation: growBar 1.4s ease-out both;
+  transform-origin: bottom;
+}
+.bar:nth-child(1)  { height:35%; animation-delay:1.4s; }
+.bar:nth-child(2)  { height:55%; animation-delay:1.5s; }
+.bar:nth-child(3)  { height:42%; animation-delay:1.6s; }
+.bar:nth-child(4)  { height:70%; animation-delay:1.7s; }
+.bar:nth-child(5)  { height:60%; animation-delay:1.8s; }
+.bar:nth-child(6)  { height:88%; animation-delay:1.9s; }
+.bar:nth-child(7)  { height:75%; animation-delay:2.0s; }
+
+@keyframes growBar {
+  from { transform: scaleY(0); opacity: 0; }
+  to   { transform: scaleY(1); opacity: 0.7; }
+}
+
+.chart-legend {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--sky);
+  font-weight: 600;
+}
+
+/* Floating badge */
+.badge-float {
+  position: absolute;
+  bottom: 120px;
+  right: 52px;
+  background: var(--glass-bg2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(92,200,242,0.2);
+  border-radius: 50px;
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: rgba(255,255,255,0.85);
+  font-size: 12.5px;
+  font-weight: 500;
+  animation: floatY 5s ease-in-out infinite, fadeUp 1s 1.5s both;
+  z-index: 3;
+}
+
+.badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74,222,128,0.25);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 3px rgba(74,222,128,0.25);} 50%{box-shadow:0 0 0 6px rgba(74,222,128,0.08);} }
+@keyframes floatY { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-8px);} }
+
+/* Particle canvas — capa de fondo que cubre TODA la pantalla,
+   anclada al <body> (no a un panel), por detrás de ambos paneles */
+#particleCanvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  display: block;
+}
+
+/* ─── RIGHT PANEL ─────────────────────────────────────────── */
+.panel-right {
+  flex: 0 0 40%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse 640px 520px at 0% 8%, rgba(26,77,97,0.35) 0%, rgba(26,77,97,0.0) 62%),
+    linear-gradient(115deg, rgba(6,20,28,0.25) 0%, rgba(6,20,28,0.0) 38%),
+    rgba(8,26,36,0.42);
+  padding: 40px 32px;
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.panel-right::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 260px;
+  background: linear-gradient(90deg, var(--ink) 0%, rgba(26,77,97,0.32) 50%, transparent 100%);
+  opacity: 0.5;
+  filter: blur(10px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.panel-right::before {
+  content: '';
+  position: absolute;
+  top: -140px; right: -140px;
+  width: 360px; height: 360px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(92,200,242,0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Glass card — oscura, translúcida sobre la red de nodos */
+.login-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 380px;
+  background: linear-gradient(155deg, rgba(15,42,56,0.68) 0%, rgba(10,30,42,0.72) 100%);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(92,200,242,0.20);
+  border-radius: var(--radius-card);
+  box-shadow: 0 24px 64px rgba(3,14,20,0.45), 0 4px 16px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.06);
+  padding: 44px 40px 40px;
+  animation: cardIn 0.7s 0.2s cubic-bezier(0.34,1.3,0.64,1) both;
+  transition: box-shadow var(--transition), transform var(--transition);
+}
+
+.login-card:hover {
+  box-shadow: 0 32px 80px rgba(3,14,20,0.5), 0 4px 20px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.08);
+  transform: translateY(-2px);
+}
+
+@keyframes cardIn {
+  from { opacity:0; transform: translateY(28px) scale(0.97); }
+  to   { opacity:1; transform: translateY(0) scale(1); }
+}
+
+/* Logo */
+.logo-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+  animation: logoFade 0.8s 0.5s both;
+}
+
+.logo-wrap img {
+  height: 73px;
+  object-fit: contain;
+  animation: floatLogo 5s ease-in-out infinite;
+  filter: drop-shadow(0 4px 12px rgba(44,110,133,0.22));
+}
+
+@keyframes logoFade  { from{opacity:0;transform:translateY(-10px);} to{opacity:1;transform:translateY(0);} }
+@keyframes floatLogo { 0%,100%{transform:translateY(0);} 50%{transform:translateY(-5px);} }
+
+/* Headings */
+.card-heading {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--white);
+  text-align: center;
+  line-height: 1.2;
+  animation: fadeUp 0.7s 0.7s both;
+}
+
+.card-sub {
+  margin-top: 8px;
+  text-align: center;
+  color: rgba(210,230,240,0.68);
+  font-size: 13.5px;
+  line-height: 1.55;
+  animation: fadeUp 0.7s 0.85s both;
+}
+
+/* Form */
+#loginForm {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.field-wrap {
+  position: relative;
+  animation: fadeUp 0.7s both;
+}
+.field-wrap:nth-child(1) { animation-delay: 0.95s; }
+.field-wrap:nth-child(2) { animation-delay: 1.05s; }
+
+.field-icon {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-light);
+  pointer-events: none;
+  transition: color var(--transition);
+  display: flex;
+  align-items: center;
+}
+
+.field-wrap:focus-within .field-icon { color: var(--petrol); }
+
+.field-wrap input {
+  width: 100%;
+  padding: 14px 44px 14px 44px;
+  background: rgba(255,255,255,0.82);
+  border: 1.5px solid rgba(44,110,133,0.14);
+  border-radius: var(--radius-input);
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  color: var(--text-dark);
+  outline: none;
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.field-wrap input::placeholder { color: var(--text-light); }
+
+.field-wrap input[type="password"]::-ms-reveal,
+.field-wrap input[type="password"]::-ms-clear {
+  display: none;
+}
+.field-wrap input::-webkit-textfield-decoration-container,
+.field-wrap input::-webkit-credentials-auto-fill-button,
+.field-wrap input::-webkit-caps-lock-indicator {
+  visibility: hidden;
+  display: none !important;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+}
+
+.field-wrap.has-toggle input {
+  padding-right: 46px;
+}
+
+.field-wrap input:hover {
+  border-color: rgba(92,200,242,0.4);
+  background: rgba(255,255,255,0.96);
+}
+
+.field-wrap input:focus {
+  border-color: var(--sky);
+  background: var(--white);
+  box-shadow: 0 0 0 3.5px rgba(92,200,242,0.18);
+}
+
+/* Eye toggle */
+.eye-toggle {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  color: var(--text-light);
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--transition);
+  border-radius: 6px;
+}
+.eye-toggle:hover { color: var(--petrol); }
+.eye-toggle:focus-visible { outline: 2px solid var(--sky); outline-offset:2px; }
+
+/* Submit button */
+.btn-login {
+  margin-top: 8px;
+  width: 100%;
+  padding: 15px 24px;
+  background: linear-gradient(135deg, var(--sky) 0%, var(--petrol) 100%);
+  color: var(--white);
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 600;
+  border: none;
+  border-radius: 50px;
+  cursor: pointer;
+  letter-spacing: 0.02em;
+  box-shadow: var(--shadow-btn);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition: transform var(--transition), box-shadow var(--transition), background var(--transition), opacity var(--transition);
+  animation: fadeUp 0.7s 1.15s both;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-login::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.18) 0%, transparent 60%);
+  opacity: 0;
+  transition: opacity var(--transition);
+  border-radius: 50px;
+}
+
+.btn-login:hover { transform: translateY(-2px) scale(1.015); box-shadow: 0 12px 32px rgba(44,110,133,0.46); }
+.btn-login:hover::after { opacity:1; }
+.btn-login:active { transform: translateY(0) scale(0.99); }
+.btn-login:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+/* Spinner */
+.spinner {
+  display: none;
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid rgba(255,255,255,0.3);
+  border-top-color: var(--white);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.btn-login.loading .btn-text { display: none; }
+.btn-login.loading .btn-icon { display: none; }
+.btn-login.loading .spinner { display: block; }
+
+/* Message */
+#mensaje {
+  margin-top: 14px;
+  min-height: 20px;
+  text-align: center;
+  font-size: 13px;
+  border-radius: 10px;
+  transition: all var(--transition);
+}
+#mensaje.error  { color: #c0392b; background: rgba(192,57,43,0.07); padding: 10px 14px; }
+#mensaje.success{ color: #1a7a4a; background: rgba(26,122,74,0.07); padding: 10px 14px; }
+
+/* Social row */
+.social-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 22px;
+  animation: fadeUp 0.7s 1.25s both;
+}
+
+.social-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(92,200,242,0.22);
+  color: var(--sky);
+  transition: var(--transition);
+}
+
+.social-link svg {
+  width: 16px;
+  height: 16px;
+}
+
+.social-link:hover {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: var(--ink);
+  transform: translateY(-2px);
+}
+
+/* Footer note */
+.card-footer {
+  margin-top: 28px;
+  text-align: center;
+  font-size: 12px;
+  color: rgba(210,230,240,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  animation: fadeUp 0.7s 1.3s both;
+}
+
+/* ─── ANIMATIONS ──────────────────────────────────────────── */
+@keyframes fadeUp   { from{opacity:0;transform:translateY(16px);} to{opacity:1;transform:translateY(0);} }
+@keyframes fadeDown { from{opacity:0;transform:translateY(-16px);} to{opacity:1;transform:translateY(0);} }
+
+/* ─── RESPONSIVE ─────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .panel-left  { flex: 0 0 50%; }
+  .panel-right { flex: 0 0 50%; }
+  .brand-scene { padding: 40px 32px; }
+  .chart-card, .badge-float { display: none; }
+}
+
+@media (max-width: 640px) {
+  body { overflow: auto; }
+  .page-shell { flex-direction: column; }
+  .panel-left {
+    flex: 0 0 auto;
+    min-height: 220px;
+    display: block;
+  }
+  .brand-scene { padding: 32px 28px; gap: 0; }
+  .left-headline { font-size: 22px; }
+  .stat-row { gap: 20px; margin-top: 20px; }
+  .panel-right { flex: 1; padding: 32px 20px 40px; }
+  .login-card { padding: 36px 28px 32px; max-width: 100%; }
+  .btn-login { padding: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+</style>
 </head>
 
 <body>
 
-<div class="login-container">
+<canvas id="particleCanvas"></canvas>
 
-    <img src="assets/logo.png" class="logo">
+<div class="page-shell">
 
-    <h1>Portal de Clientes</h1>
+  <div class="panel-left">
 
-    <p>IM Servicios Contables</p>
+    <div class="chart-card">
+      <div class="chart-title">Cumplimiento fiscal</div>
+      <div class="chart-bars">
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        <div class="bar"></div>
+      </div>
+      <div class="chart-legend">↑ 98.4% este periodo</div>
+    </div>
 
-    <form id="loginForm">
+    <div class="badge-float">
+      <span class="badge-dot"></span>
+      Portal operando con normalidad
+    </div>
 
-        <input
+    <div class="brand-scene">
+      <p class="left-tagline">IM Servicios Contables</p>
+      <h2 class="left-headline">Tu contabilidad,<br><em>en orden.</em></h2>
+      <p class="left-eslogan">Su tranquilidad financiera, nuestra prioridad.</p>
+      <p class="left-sub">Accede a tus declaraciones, honorarios y documentos desde un solo lugar, con seguridad y en tiempo real.</p>
+      <div class="stat-row">
+        <div class="stat">
+          <span class="stat-num">+20</span>
+          <span class="stat-label">Clientes activos</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">SAT</span>
+          <span class="stat-label">Cumplimiento total</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num">24/7</span>
+          <span class="stat-label">Disponibilidad</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel-right">
+    <div class="login-card">
+
+      <div class="logo-wrap">
+        <img src="assets/logo.png" alt="IM Servicios Contables" id="logo">
+      </div>
+
+      <h1 class="card-heading">Bienvenido</h1>
+      <p class="card-sub">Accede de forma segura a tu<br>Portal de Clientes</p>
+
+      <form id="loginForm" novalidate>
+
+        <div class="field-wrap">
+          <span class="field-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/>
+              <polyline points="22,6 12,13 2,6"/>
+            </svg>
+          </span>
+          <input
             type="email"
             id="email"
+            name="email"
             placeholder="Correo electrónico"
+            autocomplete="email"
             required
-        >
+            aria-label="Correo electrónico"
+          >
+        </div>
 
-        <input
+        <div class="field-wrap has-toggle">
+          <span class="field-icon" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </span>
+          <input
             type="password"
             id="password"
+            name="password"
             placeholder="Contraseña"
+            autocomplete="current-password"
             required
-        >
+            aria-label="Contraseña"
+          >
+          <button type="button" class="eye-toggle" id="eyeToggle" aria-label="Mostrar u ocultar contraseña">
+            <svg id="eyeOpen" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+            <svg id="eyeClosed" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+              <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
+              <line x1="1" y1="1" x2="23" y2="23"/>
+            </svg>
+          </button>
+        </div>
 
-        <button type="submit">
-            Iniciar Sesión
+        <button type="submit" class="btn-login" id="btnLogin" aria-label="Iniciar sesión">
+          <span class="btn-text">Iniciar sesión</span>
+          <span class="btn-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"/>
+              <polyline points="12 5 19 12 12 19"/>
+            </svg>
+          </span>
+          <span class="spinner" aria-hidden="true"></span>
         </button>
 
-    </form>
+      </form>
 
-    <div id="mensaje"></div>
+      <div id="mensaje" role="alert" aria-live="polite"></div>
+
+      <div class="social-row">
+        <a class="social-link" href="https://www.facebook.com/people/IM-Servicios-contables/61577763227321/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
+          </svg>
+        </a>
+        <a class="social-link" href="https://l.facebook.com/l.php?u=https%3A%2F%2Fwww.instagram.com%2Fimservicioscontables%3Ffbclid%3DIwZXh0bgNhZW0CMTAAc3J0YwZhcHBfaWQQMjIyMDM5MTc4ODIwMDg5MgABHqMbJw0DXVUrqtC3E7g6o2e_nE5a3jtCP-VuyThSFfOqFd-b8uUG3Y5_nAlq_aem_xhAJvHZqqeV_feF4XWHqlg&h=AUDKHKGDMeWOnzXHzNFbtdBhoKpccGngqjdRt5AyWGik76sHG0tBSJdI2JnlDjBW2OoWY4oo262w35xvb7GNpinAgBofF4hHa0-BySP0YdlZMC4a3lDXPNCBj8ZN7tyJuDXV" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+            <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+            <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
+          </svg>
+        </a>
+        <a class="social-link" href="https://im-servicios.github.io/CONTABLES/index.html" target="_blank" rel="noopener noreferrer" aria-label="Sitio web">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="2" y1="12" x2="22" y2="12"/>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+          </svg>
+        </a>
+      </div>
+
+      <div class="card-footer">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        Conexión cifrada · IM Servicios Contables
+      </div>
+
+    </div>
+  </div>
 
 </div>
 
+<script>
+/* Red de nodos tipo constelación: capa de polvo fino de fondo + nodos
+   conectados por líneas que reaccionan al cursor (repulsión + brillo,
+   y se conectan al cursor con una línea cuando está cerca) */
+(function () {
+  const canvas = document.getElementById('particleCanvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H, dust = [], nodes = [];
+
+  const DUST_COLORS = ['rgba(92,200,242,', 'rgba(255,255,255,', 'rgba(168,232,248,'];
+  const LINE_RGB = '92,200,242';
+
+  const mouse = { x: -9999, y: -9999, active: false };
+  const INTERACTION_RADIUS = 220;  // px de influencia del cursor sobre los nodos
+  const REPEL_STRENGTH     = 2.6;  // fuerza del "empuje" al acercarse
+  const LINK_DIST          = 170;  // distancia máxima para conectar dos nodos entre sí
+  const CURSOR_LINK_DIST   = 240;  // distancia máxima para que el cursor "conecte" con un nodo
+
+  function resize() {
+    // Usamos window.innerWidth/Height en vez de canvas.offsetWidth/Height:
+    // es más confiable en visores/iframes de preview donde el layout del
+    // canvas puede medirse mal justo al cargar.
+    W = canvas.width  = window.innerWidth;
+    H = canvas.height = window.innerHeight;
+  }
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function spot() {
+    return { x: rand(-W * 0.05, W * 1.05), y: rand(-H * 0.10, H * 1.10) };
+  }
+
+  /* Capa 1: polvo estelar fino, textura de fondo, sin líneas */
+  function mkDust() {
+    const p = spot();
+    const isBright = Math.random() < 0.18;
+    return {
+      x: p.x, y: p.y,
+      r: isBright ? rand(1, 2.2) : rand(0.4, 1.1),
+      vx: rand(-0.08, 0.08), vy: rand(-0.14, -0.02),
+      baseAlpha: isBright ? rand(0.35, 0.7) : rand(0.06, 0.28),
+      twinklePhase: rand(0, Math.PI * 2), twinkleSpeed: rand(0.004, 0.018),
+      color: DUST_COLORS[Math.floor(Math.random() * DUST_COLORS.length)],
+    };
+  }
+
+  /* Capa 2: nodos de la red — más grandes, se conectan por líneas */
+  function mkNode() {
+    const p = spot();
+    return {
+      x: p.x, y: p.y,
+      r: rand(1.8, 3.4),
+      vx: rand(-0.10, 0.10), vy: rand(-0.08, 0.08),
+      baseAlpha: rand(0.55, 0.9),
+      twinklePhase: rand(0, Math.PI * 2), twinkleSpeed: rand(0.006, 0.02),
+      glow: 0,
+    };
+  }
+
+  function init() {
+    dust  = Array.from({ length: 420 }, mkDust);
+    nodes = Array.from({ length: 85 }, mkNode);
+  }
+
+  function respawn(p, mk) {
+    if (p.y < -20 || p.x < -20 || p.x > W + 20 || p.y > H + 20) {
+      Object.assign(p, mk());
+    }
+  }
+
+  function tick() {
+    ctx.clearRect(0, 0, W, H);
+
+    /* Polvo de fondo */
+    for (const p of dust) {
+      p.twinklePhase += p.twinkleSpeed;
+      const alpha = p.baseAlpha * (0.6 + 0.4 * Math.sin(p.twinklePhase));
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.color + alpha.toFixed(3) + ')';
+      ctx.fill();
+      p.x += p.vx; p.y += p.vy;
+      respawn(p, mkDust);
+    }
+
+    /* Interacción del cursor sobre los nodos: repulsión + brillo */
+    for (const n of nodes) {
+      n.glow = 0;
+      if (mouse.active) {
+        const dx = n.x - mouse.x, dy = n.y - mouse.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < INTERACTION_RADIUS && dist > 0.01) {
+          const force = 1 - dist / INTERACTION_RADIUS;
+          n.x += (dx / dist) * force * REPEL_STRENGTH;
+          n.y += (dy / dist) * force * REPEL_STRENGTH;
+          n.glow = force;
+        }
+      }
+      n.twinklePhase += n.twinkleSpeed;
+    }
+
+    /* Líneas entre nodos cercanos (la malla de la constelación) */
+    ctx.lineWidth = 1;
+    for (let i = 0; i < nodes.length; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < nodes.length; j++) {
+        const b = nodes[j];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (dist < LINK_DIST) {
+          const op = (1 - dist / LINK_DIST) * 0.35;
+          ctx.strokeStyle = `rgba(${LINE_RGB},${op.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+      /* Línea del cursor a los nodos cercanos */
+      if (mouse.active) {
+        const dist = Math.hypot(a.x - mouse.x, a.y - mouse.y);
+        if (dist < CURSOR_LINK_DIST) {
+          const op = (1 - dist / CURSOR_LINK_DIST) * 0.5;
+          ctx.strokeStyle = `rgba(${LINE_RGB},${op.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    /* Nodos, dibujados encima de las líneas */
+    for (const n of nodes) {
+      const flicker = 0.6 + 0.4 * Math.sin(n.twinklePhase);
+      const alpha = Math.min(1, n.baseAlpha * flicker + n.glow * 0.4);
+      ctx.beginPath();
+      ctx.shadowBlur = n.r * (3 + n.glow * 5);
+      ctx.shadowColor = `rgba(${LINE_RGB},0.9)`;
+      ctx.arc(n.x, n.y, n.r + n.glow * 1.6, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${LINE_RGB},${alpha.toFixed(3)})`;
+      ctx.fill();
+      n.x += n.vx; n.y += n.vy;
+      respawn(n, mkNode);
+    }
+    ctx.shadowBlur = 0;
+
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener('resize', () => { resize(); init(); });
+
+  /* El canvas tiene pointer-events:none y cubre toda la página,
+     así que escuchamos en toda la ventana */
+  window.addEventListener('mousemove', (e) => {
+    mouse.x = e.clientX;
+    mouse.y = e.clientY;
+    mouse.active = true;
+  });
+  document.addEventListener('mouseleave', () => { mouse.active = false; });
+  window.addEventListener('touchmove', (e) => {
+    if (!e.touches || !e.touches.length) return;
+    const t = e.touches[0];
+    mouse.x = t.clientX;
+    mouse.y = t.clientY;
+    mouse.active = true;
+  }, { passive: true });
+  window.addEventListener('touchend', () => { mouse.active = false; });
+
+  resize(); init(); tick();
+  window.addEventListener('load', () => { resize(); init(); });
+})();
+</script>
+
+<script>
+/* Eye toggle */
+document.getElementById('eyeToggle').addEventListener('click', function () {
+  const pwd  = document.getElementById('password');
+  const open = document.getElementById('eyeOpen');
+  const cls  = document.getElementById('eyeClosed');
+  if (pwd.type === 'password') {
+    pwd.type   = 'text';
+    open.style.display = 'none';
+    cls.style.display  = 'block';
+  } else {
+    pwd.type   = 'password';
+    open.style.display = 'block';
+    cls.style.display  = 'none';
+  }
+});
+
+/* Loading state on submit */
+document.getElementById('loginForm').addEventListener('submit', function () {
+  const btn = document.getElementById('btnLogin');
+  btn.classList.add('loading');
+  btn.disabled = true;
+  window._resetLoginBtn = function () {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+  };
+  setTimeout(window._resetLoginBtn, 8000);
+});
+</script>
+
 <script src="js/supabase.js"></script>
 <script src="js/auth.js"></script>
-
+<script src="js/pwa-register.js"></script>
+  
 </body>
 </html>

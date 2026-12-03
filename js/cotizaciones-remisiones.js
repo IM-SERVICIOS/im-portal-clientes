@@ -57,14 +57,16 @@ function mensaje(texto) {
 
 async function validarAcceso() {
   try {
-    if (!window.supabaseClient) {
-      throw new Error("No se encontró el cliente Supabase del portal.");
+    // supabase.js declara supabaseClient como un binding global de script.
+    // No necesariamente se expone como window.supabaseClient.
+    if (typeof supabaseClient === "undefined" || !supabaseClient) {
+      throw new Error("No se encontró el cliente Supabase del portal. Comprueba que js/supabase.js se haya cargado antes de este archivo.");
     }
 
-    const {data:{session},error:e0} =
-      await supabaseClient.auth.getSession();
+    const {data:{session},error:e0} = await supabaseClient.auth.getSession();
+    if (e0) throw e0;
 
-    if (e0 || !session) {
+    if (!session) {
       location.href = "index.html";
       return;
     }
@@ -75,8 +77,15 @@ async function validarAcceso() {
       .eq("auth_user_id",session.user.id)
       .single();
 
-    if (error || !u ||
-        String(u.rol || "").trim().toLowerCase() !== "admin") {
+    if (error || !u) {
+      console.error("No se encontró el usuario del portal:", error);
+      $("cargando").hidden = true;
+      $("sinPermiso").hidden = false;
+      return;
+    }
+
+    const rol = String(u.rol || "").trim().toLowerCase();
+    if (!rol.startsWith("admin")) {
       $("cargando").hidden = true;
       $("sinPermiso").hidden = false;
       return;
@@ -112,9 +121,8 @@ async function validarAcceso() {
     $("modulo").hidden = false;
 
   } catch(e) {
-    console.error(e);
-    $("cargando").textContent =
-      "No fue posible verificar el acceso: " + e.message;
+    console.error("Error verificando acceso a Cotizaciones y Remisiones:", e);
+    $("cargando").textContent = "No fue posible verificar el acceso: " + (e.message || "Error desconocido");
   }
 }
 
@@ -238,7 +246,7 @@ function obtenerFilas() {
 
     return {
       grupo:false,
-      numero:grupo ? `${grupo}.${sub}` : String(++sub - 1 + 1),
+      numero:grupo ? `${grupo}.${sub}` : String(sub),
       texto:tr.querySelector(".desc").value.trim(),
       cantidad:Number(tr.querySelector(".qty").value),
       unidad:tr.querySelector(".uni").value.trim(),
@@ -539,10 +547,7 @@ function construirTabla(doc,d,logo,remision) {
   doc.autoTable({
     startY:y+5,
     margin:{left:remision?23:12,right:12,bottom:32},
-    head:[[
-      "#","Descripción","Cant.","Unidad",
-      "Precio unitario","IVA","Total"
-    ]],
+    head:[["#","Descripción","Cant.","Unidad","Precio unitario","IVA","Total"]],
     body,
     theme:"grid",
     styles:{
@@ -591,14 +596,10 @@ function construirTabla(doc,d,logo,remision) {
     ["Base después del descuento",dinero(t.baseNeta)]
   ];
 
-  if (t.desglosarIVA) {
-    resumen.push(["IVA",dinero(t.ivaTotal)]);
-  }
-
+  if (t.desglosarIVA) resumen.push(["IVA",dinero(t.ivaTotal)]);
   resumen.push(["TOTAL",dinero(t.total) + " MXN"]);
 
   const rx = w-82;
-
   resumen.forEach((r,i) => {
     doc.setFont("helvetica",i===resumen.length-1?"bold":"normal");
     doc.setFontSize(i===resumen.length-1?11:8.5);
@@ -609,12 +610,7 @@ function construirTabla(doc,d,logo,remision) {
   });
 
   fy += 5;
-
-  const textos = [
-    d.condiciones,
-    d.observaciones,
-    d.terminos
-  ].filter(Boolean);
+  const textos = [d.condiciones,d.observaciones,d.terminos].filter(Boolean);
 
   if (textos.length) {
     const lineas = doc.splitTextToSize(textos.join("\n\n"),w-30);
@@ -634,7 +630,6 @@ function construirTabla(doc,d,logo,remision) {
     doc.setFontSize(8);
     doc.setTextColor(45,50,60);
     doc.text(lineas,15,fy+6);
-
     fy += alto+13;
   }
 
@@ -644,11 +639,7 @@ function construirTabla(doc,d,logo,remision) {
     c.cfgBanco ? "Banco: "+c.cfgBanco : "",
     c.cfgClabe ? "CLABE: "+c.cfgClabe : ""
   ].filter(Boolean);
-
-  const contacto = [
-    c.cfgCorreo,
-    c.cfgTel
-  ].filter(Boolean);
+  const contacto = [c.cfgCorreo,c.cfgTel].filter(Boolean);
 
   if (pago.length || contacto.length) {
     if (fy > h-40) {
@@ -658,13 +649,11 @@ function construirTabla(doc,d,logo,remision) {
 
     doc.setDrawColor(...navy);
     doc.line(15,fy,w-12,fy);
-
     fy += 7;
     doc.setFont("helvetica","bold");
     doc.setFontSize(9);
     doc.text("Información de pago",15,fy);
     doc.text("Contacto",115,fy);
-
     doc.setFont("helvetica","normal");
     doc.setFontSize(8);
     if (pago.length) doc.text(pago,15,fy+6);
@@ -694,45 +683,28 @@ async function generarPDF() {
     const calculo = calcular();
     const datos = obtenerDatos(calculo);
     const logo = await cargarLogo();
-
-    const doc = new window.jspdf.jsPDF({
-      orientation:"portrait",
-      unit:"mm",
-      format:"letter"
-    });
-
+    const doc = new window.jspdf.jsPDF({orientation:"portrait",unit:"mm",format:"letter"});
     construirTabla(doc,datos,logo,tipo==="remision");
 
     const nombre = `${datos.folio}.pdf`;
     const blob = doc.output("blob");
     const url = URL.createObjectURL(blob);
-
     const resultado = $("resultadoPdf");
     resultado.hidden = false;
     resultado.innerHTML = `
       <strong>PDF generado correctamente</strong>
       <p>${doc.getNumberOfPages()} página(s). No se guardó en el portal.</p>
       <div class="btn-row">
-        <a class="button button-primary"
-          href="${url}" target="_blank" rel="noopener"
-          download="${escapeHTML(nombre)}">Abrir / descargar PDF</a>
-        <button class="button button-outline" id="compartirPDF" type="button">
-          Compartir PDF
-        </button>
+        <a class="button button-primary" href="${url}" target="_blank" rel="noopener" download="${escapeHTML(nombre)}">Abrir / descargar PDF</a>
+        <button class="button button-outline" id="compartirPDF" type="button">Compartir PDF</button>
       </div>
     `;
 
     $("compartirPDF").onclick = async () => {
-      const archivo = new File([blob],nombre,{
-        type:"application/pdf"
-      });
-
+      const archivo = new File([blob],nombre,{type:"application/pdf"});
       if (navigator.canShare?.({files:[archivo]})) {
         try {
-          await navigator.share({
-            files:[archivo],
-            title:nombre
-          });
+          await navigator.share({files:[archivo],title:nombre});
         } catch(e) {
           if (e.name !== "AbortError") console.error(e);
         }
@@ -742,7 +714,6 @@ async function generarPDF() {
     };
 
     resultado.scrollIntoView({behavior:"smooth",block:"center"});
-
   } catch(e) {
     console.error(e);
     mensaje("No se pudo generar el PDF: " + e.message);
@@ -754,14 +725,8 @@ async function generarPDF() {
 
 function cambiarTipo(nuevo) {
   tipo = nuevo;
-
-  document.querySelectorAll(".tab").forEach(b => {
-    b.classList.toggle("active",b.dataset.tipo===tipo);
-  });
-
-  $("tituloDocumento").textContent =
-    tipo==="cotizacion" ? "Cotización" : "Remisión";
-
+  document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active",b.dataset.tipo===tipo));
+  $("tituloDocumento").textContent = tipo==="cotizacion" ? "Cotización" : "Remisión";
   $("vigenciaWrap").hidden = tipo!=="cotizacion";
   $("folio").value = folio();
   $("terminos").value = TERM[tipo];
@@ -775,24 +740,18 @@ function cambiarDestinatario() {
 
 function limpiar() {
   if (!confirm("¿Limpiar el documento actual?")) return;
-
   $("documentoForm").reset();
   $("conceptos").innerHTML = "";
   $("resultadoPdf").hidden = true;
-
   $("fecha").value = fechaISO();
   $("folio").value = folio();
   $("terminos").value = TERM[tipo];
-
   agregarConcepto();
   cambiarDestinatario();
   calcular();
 }
 
-document.querySelectorAll(".tab").forEach(b => {
-  b.addEventListener("click",() => cambiarTipo(b.dataset.tipo));
-});
-
+document.querySelectorAll(".tab").forEach(b => b.addEventListener("click",() => cambiarTipo(b.dataset.tipo)));
 $("tipoDestinatario").addEventListener("change",cambiarDestinatario);
 $("agregarConcepto").addEventListener("click",() => agregarConcepto());
 $("agregarGrupo").addEventListener("click",agregarGrupo);
@@ -800,9 +759,7 @@ $("descuento").addEventListener("input",calcular);
 $("ivaModo").addEventListener("change",calcular);
 $("vistaPrevia").addEventListener("click",generarPDF);
 $("limpiar").addEventListener("click",limpiar);
-$("btnVolver").addEventListener("click",() => {
-  location.href = "dashboard.html";
-});
+$("btnVolver").addEventListener("click",() => { location.href = "dashboard.html"; });
 
 validarAcceso();
 
